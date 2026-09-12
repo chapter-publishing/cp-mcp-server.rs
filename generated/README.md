@@ -1,19 +1,29 @@
-# Generated environment bindings — do not edit by hand
+# Generated output — do not edit directly
 
-These environment bindings originate from flags-2-env declarations in the repository's `.cli-flags.toml`. They are not hand-authored application contracts. Public/shared API contracts still belong in the sibling interfaces repository as independently maintained TypeSpec and JSON Schema.
+Everything in this directory except this notice is derivative output. Existing file headers and `.cli-flags.toml`, where applicable, identify the current operational generator inputs. Edit repository-owned source inputs and regenerate instead of patching Dart, Gleam, Rust, TypeScript, schema, or documentation output by hand.
 
-After running the approved upstream flags-2-env generator at a reviewed revision, run:
+## Contract authority
+
+TypeSpec and JSON Schema/OpenAPI are independent, human-authored peer authorities for semantic cross-language contracts. Neither may be generated from the other as the ultimate source of truth. A generated contract change is mergeable only when both authorities change together, their normalized outputs agree, and a machine-readable reconciliation receipt is committed under `../contracts/parity/`.
+
+A schema placed below `generated/` is still derivative output and never counts as the human-authored JSON Schema/OpenAPI authority. The generated-policy workflow enforces these requirements for future generated changes. Existing output predates the complete peer-authority migration and must not be represented as already compliant.
+
+## Service boundary
+
+Generated bindings or documentation do not replace the Rust service implementation and do not imply that every process exposes a public API. Public, internal/server-only, edge-only, and client-visible contracts must remain explicitly separated in the authority sources.
+
+## Regenerate and freeze
+
+Before regeneration, temporarily make the tree writable:
 
 ```sh
-bash scripts/format-generated-rust.sh
-cargo fmt --all -- --check
-cargo clippy --locked --all-targets -- -D warnings
+chmod -R u+w generated
 ```
 
-The postprocessor is deterministic and contract-aware. It uses Rust 1.88.0, applies rustfmt, preserves the `.cli-flags.toml` `[env].files` selection in generated runtime loading, and scopes a small set of style-only Clippy allowances to generic generated helper functions. The crate-wide `-D warnings` gate remains unchanged for handwritten Rust. It also normalizes generated rustdoc markup so machine-emitted environment-key names do not fail `doc_markdown`.
+Run the documented generator, review the full diff, then make the tree read-only again:
 
-The repository intentionally declares `[env].files = []`: this MCP server must not silently discover a plaintext root `.env`. Runtime secrets/configuration come from approved environment/secret delivery, and encrypted `env/enc/*.env.enc` remains the version-controlled lifecycle. If the contract later names a decrypted runtime file explicitly, regeneration plus this normalizer must reproduce that exact list.
+```sh
+find generated -depth -exec chmod a-w {} +
+```
 
-The formatter leaves Rust outputs read-only in the working directory. Git does not preserve read-only permission bits across fresh checkouts; rerun the generation/normalization pipeline to apply them. Do not bypass this by maintaining a second handwritten copy.
-
-The `mcp-access-boundary` workflow preserves normalized Rust and its diff as an artifact, and then checks for drift. Commit exact generator + normalizer output through a PR; never make CI silently format away an uncommitted difference or skip the existing lint/test chain.
+Git persists only the regular-versus-executable distinction, not arbitrary owner-write bits. A fresh checkout can therefore be writable even when a working tree was frozen locally. CI is the durable merge control; `chmod a-w` is an additional local deterrent.
